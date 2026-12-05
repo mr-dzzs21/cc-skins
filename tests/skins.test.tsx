@@ -1814,6 +1814,9 @@ describe('glyphs to start with', () => {
     ['macOS and Linux', {}, 'nerd'],
     ['Claude Desktop on Windows', { OS: 'Windows_NT', CLAUDE_CODE_ENTRYPOINT: DESKTOP }, 'plain'],
     ['Claude Desktop on macOS', { CLAUDE_CODE_ENTRYPOINT: DESKTOP }, 'plain'],
+    ['Claude Desktop with a third-party provider', { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop-3p' }, 'plain'],
+    ["Claude Desktop's agent mode", { CLAUDE_CODE_ENTRYPOINT: 'local-agent' }, 'plain'],
+    ['VS Code on macOS', { CLAUDE_CODE_ENTRYPOINT: 'claude-vscode' }, 'nerd'],
   ] as const) {
     test(`with nothing picked, ${where} starts with ${expected} glyphs`, async ($, on) => {
       mock.store(on)

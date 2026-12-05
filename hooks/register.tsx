@@ -143,12 +143,18 @@ const COMMAND_FAILED = `Something went wrong in cc-skins. /${COMMAND} doctor sho
 /** An environment variable's value as read, or null where it is unset or unreadable. */
 const envValue = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 
-/** What Claude Desktop sets CLAUDE_CODE_ENTRYPOINT to in the sessions it starts. */
-const DESKTOP_ENTRYPOINT = 'claude-desktop'
+/**
+ * What Claude Desktop sets CLAUDE_CODE_ENTRYPOINT to in the sessions it
+ * starts: its own, with a third-party model provider, and in its agent mode.
+ * Claude Code counts the same three as Desktop.
+ */
+const DESKTOP_ENTRYPOINTS: readonly string[] = ['claude-desktop', 'claude-desktop-3p', 'local-agent']
 
 /** Whether this session runs in Claude Desktop, whose font has neither powerline arrows nor Nerd Font icons. */
-const isDesktopSession = async ($: EngineInterface): Promise<boolean> =>
-  (await $.env.get('CLAUDE_CODE_ENTRYPOINT').then(envValue, () => null)) === DESKTOP_ENTRYPOINT
+const isDesktopSession = async ($: EngineInterface): Promise<boolean> => {
+  const entrypoint = await $.env.get('CLAUDE_CODE_ENTRYPOINT').then(envValue, () => null)
+  return entrypoint !== null && DESKTOP_ENTRYPOINTS.includes(entrypoint)
+}
 
 /** What `/skin doctor` reports, read fresh. */
 const readDoctorFacts = async ($: EngineInterface): Promise<DoctorFacts> => {
