@@ -6,6 +6,8 @@
 # - Install: the marketplace and an install, as a person does them, on all three.
 # - Released: the release people install now (the marketplace's tag), tested with
 #   the newest Claude Code.
+# - All checks: passes only when Assets, Plugin and Install all passed. It is the one
+#   check the ruleset on main requires before a pull request can be merged.
 #
 # The morning run is there because a new Claude Code can break the plugin without
 # a push here: it finds that before the people using it do (GitHub mails the
@@ -84,6 +86,24 @@ jobs:
           claude plugin list | tee list.txt
           grep -q 'cc-skins@cc-skins' list.txt
           grep -q 'enabled' list.txt
+
+  # Its name stays the same when the matrix changes (the plugin jobs' names carry
+  # the Claude Code version), so the ruleset can require it by name. It leaves out
+  # Released, which tests the release people have now, not this commit. It runs
+  # even when a job failed and fails then: a skipped required check would count as passed.
+  all:
+    name: All checks
+    if: always()
+    needs: [assets, plugin, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Assets, Plugin and Install all passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
   released:
     name: Released version (${{ matrix.os }}, newest Claude Code)
