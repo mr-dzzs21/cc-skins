@@ -19,7 +19,7 @@ import { contrast, parseColor } from '../hooks/color'
 import { CC_SKINS_VERSION, MIN_CLAUDE_CODE, doctorHints, doctorReport, isOlder } from '../hooks/doctor'
 import type { DoctorFacts } from '../hooks/doctor'
 import { isBranchName, parseStatus } from '../hooks/git'
-import { isStale, mergeLimits, parseUsageText } from '../hooks/limits'
+import { WINDOW_MS, forecastFor, isStale, mergeLimits, parseUsageText } from '../hooks/limits'
 import { cleanLine, displayWidth, graphemes, stripControls, truncateCells } from '../hooks/text'
 import { todosOf } from '../hooks/chat'
 
@@ -2082,6 +2082,54 @@ describe('limits kept current', () => {
     const band = await $.ui.mount({ plugin: 'cc-skins', surface: 'terminal', component: 'AbovePrompt', props: bandProps(160) })
     expect(await limitsOn(band, / 80%/)).toBeDefined()
     await band.unmount()
+  })
+})
+
+describe('limit forecast', () => {
+  const HOUR = 60 * MINUTE
+  const DAY = 24 * HOUR
+  const READ = 1_000 * DAY
+  const fiveHour = (percentUsed: number, resetsIn: number, resetsAt: string | undefined = at(READ + resetsIn)) =>
+    ({ kind: 'five_hour', percentUsed, resetsAt })
+
+  test('the windows are five hours and seven days long', () => {
+    expect(WINDOW_MS).toEqual({ five_hour: 5 * HOUR, seven_day: 7 * DAY })
+  })
+
+  test('at the pace so far, a window that fills before its reset says when', () => {
+    const forecast = forecastFor(fiveHour(72, 2 * HOUR), READ)
+    expect(forecast?.fullAt).toBe(READ + 70 * MINUTE)
+    expect(Math.round(forecast?.atReset ?? NaN)).toBe(120)
+    expect(forecast?.resetAt).toBe(READ + 2 * HOUR)
+  })
+
+  test('a window that lasts until its reset has no run-out time', () => {
+    expect(forecastFor(fiveHour(60, 2 * HOUR), READ)?.fullAt).toBeNull()
+    expect(Math.round(forecastFor(fiveHour(60, 2 * HOUR), READ)?.atReset ?? NaN)).toBe(100)
+    expect(forecastFor(fiveHour(30, 2 * HOUR), READ)?.fullAt).toBeNull()
+    expect(Math.round(forecastFor(fiveHour(30, 2 * HOUR), READ)?.atReset ?? NaN)).toBe(50)
+  })
+
+  test('the weekly window counts from seven days before its reset', () => {
+    const week = (resetsIn: number) => ({ kind: 'seven_day', percentUsed: 50, resetsAt: at(READ + resetsIn) })
+    expect(forecastFor(week(3.5 * DAY), READ)?.fullAt).toBeNull()
+    expect(Math.round(forecastFor(week(3.5 * DAY), READ)?.atReset ?? NaN)).toBe(100)
+    expect(forecastFor(week(4 * DAY), READ)?.fullAt).toBe(READ + 3 * DAY)
+  })
+
+  test('no forecast too early, too low, when full, or without a reset it can read', () => {
+    expect(forecastFor(fiveHour(9, 2 * HOUR), READ)).toBeNull()
+    expect(forecastFor(fiveHour(100, 2 * HOUR), READ)).toBeNull()
+    expect(forecastFor(fiveHour(104, 2 * HOUR), READ)).toBeNull()
+    expect(forecastFor(fiveHour(50, 271 * MINUTE), READ)).toBeNull()
+    expect(forecastFor(fiveHour(50, 0, 'R1'), READ)).toBeNull()
+    expect(forecastFor(fiveHour(50, 0, undefined), READ)).toBeNull()
+    expect(forecastFor(fiveHour(50, -MINUTE), READ)).toBeNull()
+    expect(forecastFor({ kind: 'spend_limit', percentUsed: 50, resetsAt: at(READ + HOUR) }, READ)).toBeNull()
+  })
+
+  test('half an hour into five hours is enough', () => {
+    expect(forecastFor(fiveHour(40, 270 * MINUTE), READ)?.fullAt).toBe(READ + 45 * MINUTE)
   })
 })
 

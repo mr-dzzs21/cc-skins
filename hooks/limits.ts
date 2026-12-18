@@ -64,3 +64,40 @@ export const mergeLimits = (older: readonly RateLimit[], newer: readonly RateLim
 
 /** Whether a reading taken at `at` may be behind now; never taken counts as behind. */
 export const isStale = (at: number | null, now: number): boolean => at === null || now - at > STALE_AFTER_MS
+
+/** How long each limit window runs; a window not named here gets no forecast. */
+export const WINDOW_MS: Readonly<Record<string, number>> = { five_hour: 5 * 3_600_000, seven_day: 7 * 24 * 3_600_000 }
+
+/** Below this share of its window gone, or this percent used, the pace is too young to tell. */
+const MIN_ELAPSED_SHARE = 0.1
+const MIN_PERCENT = 10
+
+/**
+ * How a window ends at the pace so far: the percent it reaches at its reset,
+ * and when it runs out, where that is before the reset (else null).
+ */
+export type Forecast = { atReset: number; fullAt: number | null; resetAt: number }
+
+/**
+ * A window's forecast from a reading taken at `readAt`, at its average pace
+ * since the window began (its reset less its length), as ccusage projects a
+ * 5-hour block. Null where there is nothing to tell yet: a window of unknown
+ * length or reset, one already reset, full, under 10 % used, or under a
+ * tenth of the way through.
+ */
+export const forecastFor = (limit: RateLimit, readAt: number): Forecast | null => {
+  const window = WINDOW_MS[limit.kind]
+  const resetAt = limit.resetsAt === undefined ? NaN : Date.parse(limit.resetsAt)
+  const percent = limit.percentUsed
+  if (window === undefined || !Number.isFinite(resetAt) || resetAt <= readAt || percent < MIN_PERCENT || percent >= 100) {
+    return null
+  }
+  const start = resetAt - window
+  const elapsed = readAt - start
+  if (elapsed < window * MIN_ELAPSED_SHARE) {
+    return null
+  }
+  const fullAt = start + (elapsed * 100) / percent
+
+  return { atReset: (percent * window) / elapsed, fullAt: fullAt < resetAt ? fullAt : null, resetAt }
+}
