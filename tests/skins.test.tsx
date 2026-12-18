@@ -13,7 +13,7 @@ import { alertsFor } from '../hooks/alerts'
 import { DEFAULT_PREFS, readPrefs } from '../hooks/prefs'
 import { findTurnStat, turnStatText } from '../hooks/turns'
 import { finishedText, soundFor } from '../hooks/sounds'
-import { sessionLine, sparkline, turnTotals } from '../hooks/dashboard'
+import { forecastText, sessionLine, sparkline, turnTotals } from '../hooks/dashboard'
 import { ACCENTS, COLOR_PARTS, buildSkin, colorPartNamed, parseRecipe, skinEntries, slugFor } from '../hooks/custom'
 import { contrast, parseColor } from '../hooks/color'
 import { CC_SKINS_VERSION, MIN_CLAUDE_CODE, doctorHints, doctorReport, isOlder } from '../hooks/doctor'
@@ -1305,6 +1305,7 @@ describe('usage dashboard', () => {
     expect(await dashboard.find({ type: 'Text', text: /Opus 5\.5/ })).toBeDefined()
     expect(await dashboard.find({ type: 'Text', text: /34%/ })).toBeDefined()
     expect(await dashboard.find({ type: 'Text', text: /resets in 2h13m/ })).toBeDefined()
+    expect(await dashboard.find({ type: 'Text', text: /runs out in 1h05m, 1h09m before the reset/ })).toBeDefined()
     expect(await dashboard.find({ type: 'Text', text: /\$1\.24/ })).toBeDefined()
     expect(await dashboard.find({ type: 'Text', text: /Messages/ })).toBeDefined()
     expect(await dashboard.find({ type: 'Text', text: /Deferred/ })).toBeUndefined()
@@ -2190,6 +2191,13 @@ describe('limit forecast', () => {
 
   test('half an hour into five hours is enough', () => {
     expect(forecastFor(fiveHour(40, 270 * MINUTE), READ)?.fullAt).toBe(READ + 45 * MINUTE)
+  })
+
+  test('the dashboard says how each window ends', () => {
+    expect(forecastText(fiveHour(72, 2 * HOUR), READ, READ)).toEqual({ text: 'runs out in 1h10m, 50m before the reset', isWarn: true })
+    expect(forecastText(fiveHour(30, 2 * HOUR), READ, READ)).toEqual({ text: 'at this pace: 50% at reset', isWarn: false })
+    expect(forecastText(fiveHour(72, 2 * HOUR), READ, READ + 80 * MINUTE)).toEqual({ text: 'runs out before the reset', isWarn: true })
+    expect(forecastText(fiveHour(9, 2 * HOUR), READ, READ)).toBeNull()
   })
 })
 

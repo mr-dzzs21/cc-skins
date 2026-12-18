@@ -1,7 +1,7 @@
-import type { ContextBreakdown, Glyphs, TurnStat, Usage, UsagePoint, WarnColors } from '../types'
+import type { ContextBreakdown, Glyphs, RateLimit, TurnStat, Usage, UsagePoint, WarnColors } from '../types'
 import { bar, formatCost, formatDuration, formatElapsed, formatPercent, formatReset, formatTokens, prettyModel } from './format'
 import { alertFor } from './hud'
-import { isStale } from './limits'
+import { forecastFor, isStale, runOutIn } from './limits'
 import { formatClock } from './chat'
 import type { Elements } from './panels'
 import type { Skin } from './skins'
@@ -11,7 +11,7 @@ export const DASHBOARD = 'usage-dashboard'
 
 /** What the dashboard asks for: room for its sections docked, fewer rows inline. */
 export const DASHBOARD_COLUMNS = 72
-export const DASHBOARD_ROWS = 26
+export const DASHBOARD_ROWS = 28
 
 /** How many measurements to keep for the trends. */
 export const MAX_HISTORY = 240
@@ -60,6 +60,27 @@ export type DashboardView = {
 export type DashboardActions = { refresh: () => void; compact: () => void; liveLimits: () => void }
 
 const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: '7-day', spend_limit: 'Spend' }
+
+/**
+ * How a limit window ends at the pace so far, for its line under the
+ * meter: when it runs out and how long before its reset (a warning), or
+ * where it stands at the reset. Null where there is nothing to tell yet.
+ */
+export const forecastText = (limit: RateLimit, readAt: number, now: number): { text: string; isWarn: boolean } | null => {
+  const forecast = forecastFor(limit, readAt)
+  if (forecast === null) {
+    return null
+  }
+  if (forecast.fullAt === null) {
+    return { text: `at this pace: ${formatPercent(forecast.atReset)} at reset`, isWarn: false }
+  }
+  const left = runOutIn(limit, readAt, now)
+  if (left === '') {
+    return { text: 'runs out before the reset', isWarn: true }
+  }
+
+  return { text: `runs out in ${left}, ${formatReset(limit.resetsAt, forecast.fullAt)} before the reset`, isWarn: true }
+}
 
 /** The session's totals over its finished turns. */
 export const turnTotals = (turns: readonly TurnStat[]) => {
@@ -173,18 +194,26 @@ export const drawDashboard = (elements: Elements, skin: Skin, view: DashboardVie
             : `as of ${formatClock(view.limitsAt)}${isStale(view.limitsAt, now) ? ', may be behind: Live limits reads them now' : ''}`}
         </Text>
       )}
-      {usage.rateLimits.map(limit => {
+      {usage.rateLimits.flatMap(limit => {
         const reset = formatReset(limit.resetsAt, now)
+        const forecast = forecastText(limit, view.limitsAt ?? now, now)
 
-        return (
+        return [
           <Text key={`limit-${limit.kind}`}>
             {label(LIMIT_NAMES[limit.kind] ?? limit.kind)}
             <Text color={levelColor(limit.percentUsed)}>
               {`${bar(limit.percentUsed, meterWidth, skin.meter.fill, skin.meter.empty)} ${formatPercent(limit.percentUsed)}`}
             </Text>
             {reset !== '' && <Text color={chat.muted}>{`  resets in ${reset}`}</Text>}
-          </Text>
-        )
+          </Text>,
+          ...(forecast === null
+            ? []
+            : [
+                <Text key={`forecast-${limit.kind}`} color={forecast.isWarn ? skin.colors.warn.bg : chat.muted} wrap="truncate-end">
+                  {`${''.padEnd(10)}${forecast.text}`}
+                </Text>,
+              ]),
+        ]
       })}
 
       {section('cost-title', 'Cost')}
