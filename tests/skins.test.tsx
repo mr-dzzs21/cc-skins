@@ -8,7 +8,7 @@ import { MAX_LEVEL, alertFor, barPills, barWidth, burnRate, fitPills, gitMarks, 
 import type { BarInput } from '../hooks/hud'
 import { SKIN_IDS, SKINS, pick } from '../hooks/skins'
 import { hotkeyFor, hotkeyRange } from '../hooks/picker'
-import { DEFAULT_HIDDEN, EXTRA_ITEMS, hiddenFrom, modelLabel } from '../hooks/panels'
+import { BAR_ITEMS, DEFAULT_HIDDEN, EXTRA_ITEMS, barItemNamed, hiddenFrom, modelLabel } from '../hooks/panels'
 import { alertsFor } from '../hooks/alerts'
 import { DEFAULT_PREFS, readPrefs } from '../hooks/prefs'
 import { findTurnStat, turnStatText } from '../hooks/turns'
@@ -1681,7 +1681,7 @@ describe('arrows without icons', () => {
     expect(pills.find(p => p.key === 'skin')?.text).toBe(`${SKINS.ring.glyph} RING`)
     expect(pills.find(p => p.key === 'model')?.text).toBe('Opus 5.5')
     expect(pills.find(p => p.key === 'context')?.text).toBe('ctx ■■□□□ 34%')
-    expect(pills.find(p => p.key === 'limit-five_hour')?.text).toBe('5h ■■■■□ 72% (2h13m)')
+    expect(pills.find(p => p.key === 'limit-five_hour')?.text).toBe('5h ■■■■□ 72% (2h13m) · out in 1h05m')
     expect(pills.find(p => p.key === 'branch')?.text).toBe('\ue0a0 main')
     expect(pills.every(p => !/[\uf000-\uf8ff]/.test(p.text))).toBe(true)
     expect(barWidth(pills, 'powerline')).toBe(barWidth(pills, 'plain') + pills.length + 1)
@@ -2082,6 +2082,66 @@ describe('limits kept current', () => {
     const band = await $.ui.mount({ plugin: 'cc-skins', surface: 'terminal', component: 'AbovePrompt', props: bandProps(160) })
     expect(await limitsOn(band, / 80%/)).toBeDefined()
     await band.unmount()
+  })
+})
+
+describe('limit forecast in the bar', () => {
+  /** Five hours with 270 minutes left: half an hour in. */
+  const soon = (percentUsed: number, resetIn = 270 * MINUTE): BarInput => ({
+    ...RING,
+    usage: { ...USAGE, rateLimits: [{ kind: 'five_hour', percentUsed, resetsAt: at(resetIn) }] },
+  })
+  const fiveHour = (input: BarInput, columns = 200) => fitPills(input, columns).find(p => p.key === 'limit-five_hour')
+
+  test('a limit that runs out before its reset says when, in the warn color', () => {
+    const pill = fiveHour(soon(40))
+    expect(pill?.text.endsWith('\uf021 4h30m · out in 45m')).toBe(true)
+    expect(pill?.paint).toEqual(SKINS.ring.colors.warn)
+  })
+
+  test('one that lasts until its reset stays quiet', () => {
+    const pill = fiveHour(soon(20, 60 * MINUTE))
+    expect(pill?.text).not.toContain('out in')
+    expect(pill?.paint).not.toEqual(SKINS.ring.colors.warn)
+  })
+
+  test('it counts from the reading, and says nothing once its run-out has passed', () => {
+    expect(fiveHour({ ...soon(40), limitsAt: 0, now: 20 * MINUTE })?.text.endsWith('· out in 25m')).toBe(true)
+    const late = fiveHour({ ...soon(40), limitsAt: 0, now: 60 * MINUTE })
+    expect(late?.text).not.toContain('out in')
+    expect(late?.paint).not.toEqual(SKINS.ring.colors.warn)
+  })
+
+  test('warn colors off or red only: the forecast adds no color', () => {
+    expect(fiveHour({ ...soon(40), warnColors: 'off' })?.paint).not.toEqual(SKINS.ring.colors.warn)
+    expect(fiveHour({ ...soon(40), warnColors: 'danger' })?.paint).not.toEqual(SKINS.ring.colors.warn)
+    expect(fiveHour({ ...soon(40), warnColors: 'off' })?.text).toContain('out in 45m')
+  })
+
+  test('hiding the forecast or the reset countdowns hides it', () => {
+    expect(fiveHour({ ...soon(40), hidden: [...EXTRA_ITEMS, 'forecast'] })?.text).not.toContain('out in')
+    expect(fiveHour({ ...soon(40), hidden: [...EXTRA_ITEMS, 'resets'] })?.text).not.toContain('out in')
+  })
+
+  test('narrow, the forecast goes with the reset countdowns and the bar still fits', () => {
+    const input = soon(40)
+    const least = barWidth(barPills(input, MAX_LEVEL), 'nerd')
+    for (let columns = least; columns <= 200; columns++) {
+      const pills = fitPills(input, columns)
+      expect(barWidth(pills, 'nerd')).toBeLessThanOrEqual(columns)
+      const text = pills.find(p => p.key === 'limit-five_hour')?.text ?? ''
+      if (text.includes('out in')) {
+        expect(text).toContain('\uf021')
+      }
+    }
+  })
+
+  test('the forecast is on by default, after the reset countdowns in the settings', () => {
+    expect(hiddenFrom(undefined, undefined)).not.toContain('forecast')
+    expect(hiddenFrom(['skinName'], ['skinName', 'resets'])).not.toContain('forecast')
+    expect(barItemNamed('Forecast')).toBe('forecast')
+    const items = BAR_ITEMS.map(({ item }) => item)
+    expect(items.indexOf('forecast')).toBe(items.indexOf('resets') + 1)
   })
 })
 

@@ -1,4 +1,5 @@
 import type { RateLimit } from '../types'
+import { formatReset } from './format'
 
 /** A limit reading older than this may be behind: the bar marks it with `~`. */
 export const STALE_AFTER_MS = 10 * 60_000
@@ -100,4 +101,15 @@ export const forecastFor = (limit: RateLimit, readAt: number): Forecast | null =
   const fullAt = start + (elapsed * 100) / percent
 
   return { atReset: (percent * window) / elapsed, fullAt: fullAt < resetAt ? fullAt : null, resetAt }
+}
+
+/**
+ * How long until a window runs out at its pace, as the reset countdowns
+ * read (`45m`, `1h10m`); empty where it lasts until its reset, there is
+ * nothing to tell, or the time the reading foresaw has passed.
+ */
+export const runOutIn = (limit: RateLimit, readAt: number, now: number): string => {
+  const fullAt = forecastFor(limit, readAt)?.fullAt ?? null
+
+  return fullAt === null || fullAt <= now ? '' : formatReset(new Date(fullAt).toISOString(), now)
 }

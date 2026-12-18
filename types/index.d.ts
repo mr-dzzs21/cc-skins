@@ -68,6 +68,7 @@ export type BarItem =
   | 'version'
   | 'meters'
   | 'resets'
+  | 'forecast'
   | 'gear'
 
 /** When a block turns a warning color: yellow at 60 % and red at 85 %, red at 85 % only, or never. */

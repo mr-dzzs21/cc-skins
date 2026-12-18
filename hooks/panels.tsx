@@ -33,6 +33,7 @@ export const BAR_ITEMS: readonly { item: BarItem; label: string }[] = [
   { item: 'version', label: 'Claude Code version' },
   { item: 'meters', label: 'Meters' },
   { item: 'resets', label: 'Reset countdowns' },
+  { item: 'forecast', label: 'Limit forecast (when a limit runs out before its reset)' },
   { item: 'gear', label: 'Settings button ⚙' },
 ]
 

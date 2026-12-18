@@ -1271,7 +1271,7 @@ export const register: Register = on => {
     if (first === 'show' || first === 'hide') {
       const item = barItemNamed(second)
       if (item === undefined) {
-        return { text: `Usage: /${COMMAND} ${first} skinName|model|effort|branch|context|fiveHour|sevenDay|cost|meters|resets|gear` }
+        return { text: `Usage: /${COMMAND} ${first} skinName|model|effort|branch|context|fiveHour|sevenDay|cost|meters|resets|forecast|gear` }
       }
       await showItem($, item, first === 'show')
 
@@ -1343,6 +1343,7 @@ export const register: Register = on => {
       effort: await read($, effortAtom),
       compactAt: await readCompactAt($),
       limitsStale: isStale(await read($, limitsAtAtom), await read($, nowAtom)),
+      limitsAt: await read($, limitsAtAtom),
       warnColors: (await read($, prefsAtom)).warnColors,
       ...(await readBarExtras($)),
     }

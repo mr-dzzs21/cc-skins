@@ -3,6 +3,7 @@ import type { BoxProps, ButtonProps, ElementConstructor, RenderElement, TextProp
 import type { BarItem, BarStyle, ColorPart, Glyphs, Usage, WarnColors } from '../types'
 import { formatClock } from './chat'
 import { bar, formatCost, formatDuration, formatElapsed, formatPercent, formatReset, formatTokens, prettyModel } from './format'
+import { runOutIn } from './limits'
 import type { Paint, Skin } from './skins'
 import { displayWidth } from './text'
 
@@ -100,6 +101,8 @@ export type BarInput = {
   compactAt: number | null
   /** Whether the limit windows' reading may be behind (none this session, or older than ten minutes). */
   limitsStale?: boolean
+  /** When the limit windows were read, for their forecast; left out or null, now. */
+  limitsAt?: number | null
   /** When the context and limit blocks turn a warning color; left out, yellow and red. */
   warnColors?: WarnColors
   /** The Claude Code version, for the info block; left out or null, none. */
@@ -230,10 +233,14 @@ export const barPills = (input: BarInput, level: number): Pill[] => {
     const icon = ICONS[limit.kind as keyof typeof ICONS]
     const label = isNerd && icon !== undefined ? icon : LIMIT_LABELS[limit.kind] ?? limit.kind
     const reset = hasResets ? formatReset(limit.resetsAt, now) : ''
+    const runsOut = hasResets && shows('forecast') ? runOutIn(limit, input.limitsAt ?? now, now) : ''
+    const forecastAlert = runsOut !== '' && (input.warnColors ?? 'all') === 'all' ? 'warn' : undefined
     pills.push({
       key: `limit-${limit.kind}`,
-      text: `${label} ${meter(limit.percentUsed)}${input.limitsStale === true ? '~' : ''}${formatPercent(limit.percentUsed)}${reset === '' ? '' : isNerd ? ` ${ICONS.reset} ${reset}` : ` (${reset})`}`,
-      alert: alertFor(limit.percentUsed, input.warnColors),
+      text: `${label} ${meter(limit.percentUsed)}${input.limitsStale === true ? '~' : ''}${formatPercent(limit.percentUsed)}${reset === '' ? '' : isNerd ? ` ${ICONS.reset} ${reset}` : ` (${reset})`}${
+        runsOut === '' ? '' : ` · out in ${runsOut}`
+      }`,
+      alert: alertFor(limit.percentUsed, input.warnColors) ?? forecastAlert,
       press: 'limits',
     })
   })
