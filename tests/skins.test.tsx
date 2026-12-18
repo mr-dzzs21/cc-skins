@@ -1682,7 +1682,7 @@ describe('arrows without icons', () => {
     expect(pills.find(p => p.key === 'skin')?.text).toBe(`${SKINS.ring.glyph} RING`)
     expect(pills.find(p => p.key === 'model')?.text).toBe('Opus 5.5')
     expect(pills.find(p => p.key === 'context')?.text).toBe('ctx ■■□□□ 34%')
-    expect(pills.find(p => p.key === 'limit-five_hour')?.text).toBe('5h ■■■■□ 72% (2h13m) · out in 1h05m')
+    expect(pills.find(p => p.key === 'limit-five_hour')?.text).toBe('5h ■■■■□ 72% (2h13m)')
     expect(pills.find(p => p.key === 'branch')?.text).toBe('\ue0a0 main')
     expect(pills.every(p => !/[\uf000-\uf8ff]/.test(p.text))).toBe(true)
     expect(barWidth(pills, 'powerline')).toBe(barWidth(pills, 'plain') + pills.length + 1)
@@ -2091,6 +2091,7 @@ describe('limit forecast in the bar', () => {
   const soon = (percentUsed: number, resetIn = 270 * MINUTE): BarInput => ({
     ...RING,
     usage: { ...USAGE, rateLimits: [{ kind: 'five_hour', percentUsed, resetsAt: at(resetIn) }] },
+    limitsAt: 0,
   })
   const fiveHour = (input: BarInput, columns = 200) => fitPills(input, columns).find(p => p.key === 'limit-five_hour')
 
@@ -2135,6 +2136,22 @@ describe('limit forecast in the bar', () => {
         expect(text).toContain('\uf021')
       }
     }
+  })
+
+  test('without a reading this session there is no forecast, which would only drift', () => {
+    expect(fiveHour({ ...soon(40), limitsAt: null })?.text).not.toContain('out in')
+    expect(fiveHour({ ...soon(40), limitsAt: undefined })?.text).not.toContain('out in')
+  })
+
+  test('the reset countdowns show wherever they showed without the forecast', () => {
+    const input: BarInput = { ...RING, effort: 'xhigh', limitsAt: 0 }
+    const without: BarInput = { ...input, hidden: [...EXTRA_ITEMS, 'forecast'] }
+    const resets = (pills: ReturnType<typeof fitPills>) =>
+      pills.filter(p => p.key.startsWith('limit-') && p.text.includes('\uf021')).length
+    for (let columns = 40; columns <= 200; columns++) {
+      expect(resets(fitPills(input, columns))).toBe(resets(fitPills(without, columns)))
+    }
+    expect(fitPills(input, 200).find(p => p.key === 'limit-five_hour')?.text).toContain('out in 1h05m')
   })
 
   test('the forecast is on by default, after the reset countdowns in the settings', () => {
@@ -2198,6 +2215,7 @@ describe('limit forecast', () => {
     expect(forecastText(fiveHour(30, 2 * HOUR), READ, READ)).toEqual({ text: 'at this pace: 50% at reset', isWarn: false })
     expect(forecastText(fiveHour(72, 2 * HOUR), READ, READ + 80 * MINUTE)).toEqual({ text: 'runs out before the reset', isWarn: true })
     expect(forecastText(fiveHour(9, 2 * HOUR), READ, READ)).toBeNull()
+    expect(forecastText(fiveHour(72, 2 * HOUR), READ, READ + 2 * HOUR)).toBeNull()
   })
 })
 

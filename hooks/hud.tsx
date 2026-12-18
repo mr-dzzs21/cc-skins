@@ -76,7 +76,7 @@ const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '
 const METER_WIDTH = 5
 
 /** How many times coarser the bar can get; the richest that fits is drawn. */
-export const MAX_LEVEL = 8
+export const MAX_LEVEL = 9
 
 /** Cost per hour waits for this much session, so a first minute's spend does not read as a rate. */
 const BURN_AFTER_MS = 5 * 60_000
@@ -101,7 +101,7 @@ export type BarInput = {
   compactAt: number | null
   /** Whether the limit windows' reading may be behind (none this session, or older than ten minutes). */
   limitsStale?: boolean
-  /** When the limit windows were read, for their forecast; left out or null, now. */
+  /** When the limit windows were read, for their forecast; left out or null (none this session), no forecast. */
   limitsAt?: number | null
   /** When the context and limit blocks turn a warning color; left out, yellow and red. */
   warnColors?: WarnColors
@@ -156,7 +156,8 @@ const gradientAt = (skin: Skin, index: number): Paint => {
 /**
  * The bar's blocks at one level of detail: 0 is everything the person kept,
  * and each level up drops one thing, in this order: the extras (git status,
- * context tokens, cost per hour, the info block), meters, reset countdowns,
+ * context tokens, cost per hour, the info block), meters, the limit
+ * forecast, reset countdowns,
  * cost, the 7-day window, the branch, the skin's name and the effort, the
  * 5-hour window. The skin's block always stays: it opens the skin picker.
  */
@@ -167,13 +168,14 @@ export const barPills = (input: BarInput, level: number): Pill[] => {
   const hasExtras = level < 1
   const extra = (item: BarItem) => hasExtras && shows(item)
   const hasMeters = level < 2 && shows('meters')
-  const hasResets = level < 3 && shows('resets')
-  const hasCost = level < 4 && shows('cost')
-  const hasSevenDay = level < 5
-  const hasBranch = level < 6 && shows('branch')
-  const hasSkinName = level < 7 && shows('skinName')
-  const hasEffort = level < 7 && shows('effort') && effort !== null
-  const hasLimits = level < 8
+  const hasResets = level < 4 && shows('resets')
+  const hasForecast = level < 3 && hasResets && shows('forecast')
+  const hasCost = level < 5 && shows('cost')
+  const hasSevenDay = level < 6
+  const hasBranch = level < 7 && shows('branch')
+  const hasSkinName = level < 8 && shows('skinName')
+  const hasEffort = level < 8 && shows('effort') && effort !== null
+  const hasLimits = level < 9
   const pills: Block[] = []
 
   const skinText = [
@@ -233,7 +235,7 @@ export const barPills = (input: BarInput, level: number): Pill[] => {
     const icon = ICONS[limit.kind as keyof typeof ICONS]
     const label = isNerd && icon !== undefined ? icon : LIMIT_LABELS[limit.kind] ?? limit.kind
     const reset = hasResets ? formatReset(limit.resetsAt, now) : ''
-    const runsOut = hasResets && shows('forecast') ? runOutIn(limit, input.limitsAt ?? now, now) : ''
+    const runsOut = hasForecast && input.limitsAt != null ? runOutIn(limit, input.limitsAt, now) : ''
     const forecastAlert = runsOut !== '' && (input.warnColors ?? 'all') === 'all' ? 'warn' : undefined
     pills.push({
       key: `limit-${limit.kind}`,

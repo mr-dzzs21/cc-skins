@@ -68,7 +68,7 @@ const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: '7
  */
 export const forecastText = (limit: RateLimit, readAt: number, now: number): { text: string; isWarn: boolean } | null => {
   const forecast = forecastFor(limit, readAt)
-  if (forecast === null) {
+  if (forecast === null || now >= forecast.resetAt) {
     return null
   }
   if (forecast.fullAt === null) {
@@ -196,7 +196,7 @@ export const drawDashboard = (elements: Elements, skin: Skin, view: DashboardVie
       )}
       {usage.rateLimits.flatMap(limit => {
         const reset = formatReset(limit.resetsAt, now)
-        const forecast = forecastText(limit, view.limitsAt ?? now, now)
+        const forecast = view.limitsAt === null ? null : forecastText(limit, view.limitsAt, now)
 
         return [
           <Text key={`limit-${limit.kind}`}>
