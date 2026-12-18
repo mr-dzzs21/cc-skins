@@ -33,6 +33,7 @@ Then open Claude Code and type **`/skin`** to pick a look. That's it. Works in t
 ### 👀 See
 
 - Your **5-hour and 7-day limits**, with when they reset
+- Whether they **last until then**, at your pace so far
 - How full the **context** is
 - **Model**, **effort** and **cost**
 - Your **git branch**, and what changed

@@ -22,6 +22,18 @@ A context or limit block turns warning-colored at 60 % and alarm-colored at 85 %
 
 <p><img src="screens/bar-alerts.svg" alt="The 5-hour limit at 72 percent in yellow, the 7-day limit at 91 percent in red" width="100%"></p>
 
+## The limit forecast
+
+When a limit runs out before it resets at the pace you've used it so far, its block says when, and turns the warning color:
+
+```
+5h ■■■■□ 72% (2h13m) · out in 1h05m
+```
+
+The pace is the window's average since it began (its reset, less five hours or seven days), as [ccusage](https://github.com/ccusage/ccusage) projects a 5-hour block. It stays quiet while a limit lasts, for the first tenth of a window (half an hour of five, about 17 hours of seven days), under 10 %, and once the time it foresaw has passed. The usage dashboard says it for every window: `runs out in 1h05m, 1h09m before the reset`, or `at this pace: 64% at reset`.
+
+`/skin hide forecast` turns it off; hiding the reset countdowns hides it too.
+
 ## Extras
 
 Off until you turn them on, in the ⚙'s Bar tab or with `/skin show <item>`:

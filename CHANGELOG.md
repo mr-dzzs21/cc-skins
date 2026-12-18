@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0
+
+- **The limit forecast.** When the 5-hour or 7-day limit runs out before it resets at the pace so far, its block says when (`5h 72% (2h13m) · out in 1h05m`) and turns the warning color. The pace is the window's average since it began, as ccusage projects a block; the forecast stays quiet while a limit lasts, early in a window and under 10 %.
+- The usage dashboard says how each window ends: `runs out in 1h05m, 1h09m before the reset`, or `at this pace: 64% at reset`.
+- "Limit forecast" in `/skin bar`, or `/skin hide forecast`, turns it off.
+
 ## 0.20.1
 
 - **No more boxes in Claude Desktop's bar.** Desktop's font has neither the powerline arrows nor the Nerd Font icons, so the bar drew a colored box at each edge there. In Claude Desktop the bar now starts plain until you pick; a pick you made stays.
